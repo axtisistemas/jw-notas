@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JW Notas</title>
+<meta name="theme-color" content="#1e2a38" id="themeColor">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="JW Notas">
+<link rel="manifest" href="manifest.webmanifest?v=1.3.0">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css?v=1.3.0">
+</head>
+<body class="mv-list">
+
+<!-- Inicio de sesión -->
+<div class="login" id="login">
+  <form class="box" id="loginForm" autocomplete="on">
+    <h1><span class="ic">✎</span>JW Notas</h1>
+    <p>Inicia sesión para ver tus notas.</p>
+    <label for="lUser">Usuario</label><input class="inp" id="lUser" autocomplete="username" autocapitalize="none" required>
+    <label for="lPass">Contraseña</label><input class="inp" id="lPass" type="password" autocomplete="current-password" required>
+    <button class="btn p" id="lBtn">Entrar</button>
+    <div class="err" id="lErr"></div>
+  </form>
+</div>
+
+<div class="app">
+  <!-- Barra lateral -->
+  <aside class="side">
+    <div class="logo"><span class="ic">✎</span>JW Notas<span class="sp"></span>
+      <button id="btnTheme" title="Modo claro / oscuro">◐</button>
+      <button id="mCloseSide" class="mOnly" title="Cerrar">✕</button>
+    </div>
+    <div class="search">🔍<input id="q" placeholder="Buscar en todas las notas…" autocomplete="off" type="search"></div>
+    <div class="f" data-view="all"><span class="tw">≡</span><span class="nm">Todas las notas</span><small id="cAll"></small></div>
+    <div class="sec">CARPETAS <button id="btnNewFolder" title="Nueva carpeta">＋</button></div>
+    <div class="tree" id="tree"></div>
+    <div class="sec" id="tagSec" style="display:none">ETIQUETAS</div>
+    <div class="tags" id="tags"></div>
+    <div class="sec">ACCESOS</div>
+    <div class="f" data-view="fav"><span class="tw">⭐</span><span class="nm">Favoritas</span><small id="cFav"></small></div>
+    <div class="f" data-view="recent"><span class="tw">🕘</span><span class="nm">Recientes</span></div>
+    <div class="f" data-view="trash"><span class="tw">🗑</span><span class="nm">Papelera</span><small id="cTrash"></small></div>
+    <button class="newbtn" id="btnNew">＋ Nueva nota</button>
+    <div class="foot">
+      <button id="btnBible" title="Leer la Biblia">📖 Biblia</button>
+      <button id="btnBackup" title="Respaldos y exportar">💾 Respaldo</button>
+    </div>
+    <div class="user" id="userBox"><span class="av" id="uAv">?</span><span class="nm"><span id="uName"></span><span class="sy" id="uSync">—</span></span><span style="color:var(--sidemute)">⋯</span></div>
+    <div class="ver" id="verBox" title="Acerca de JW Notas">JW Notas · versión <span id="verNum"></span></div>
+  </aside>
+
+  <!-- Lista de notas -->
+  <section class="list">
+    <div class="lh"><button class="bt mOnly" id="mMenu" title="Carpetas">☰</button><h3 id="lTitle">Notas</h3><button class="bt mOnly" id="mNew" title="Nueva nota">＋</button></div>
+    <p class="c" id="lCount"></p>
+    <div class="notes" id="notes"></div>
+  </section>
+
+  <!-- Editor -->
+  <main class="ed">
+    <div class="banner" id="banner"><span>ℹ️</span><span class="grow" id="bannerTx"></span><button class="btn p" id="bannerBtn">Recargar</button></div>
+    <div class="bar" id="bar">
+      <button class="bt mOnly" id="mBack" title="Regresar">←</button>
+      <select id="blockSel" class="fmt" title="Tipo de párrafo">
+        <option value="p">Texto normal</option><option value="h1">Título 1</option><option value="h2">Título 2</option><option value="h3">Título 3</option><option value="blockquote">Cita / nota</option>
+      </select>
+      <span class="sep fmt"></span>
+      <button class="bt fmt" data-cmd="bold" title="Negrita (Ctrl+B)"><b>B</b></button>
+      <button class="bt fmt" data-cmd="italic" title="Cursiva (Ctrl+I)"><i>I</i></button>
+      <button class="bt fmt" data-cmd="underline" title="Subrayado (Ctrl+U)"><u>U</u></button>
+      <button class="bt fmt" data-cmd="strikeThrough" title="Tachado"><s>S</s></button>
+      <button class="bt fmt" id="btnHl" title="Resaltar con color"><span class="hl-sw" id="hlSw">A</span>▾</button>
+      <span class="sep fmt"></span>
+      <button class="bt fmt" data-cmd="insertUnorderedList" title="Lista con viñetas">•≡</button>
+      <button class="bt fmt" data-cmd="insertOrderedList" title="Lista numerada / incisos">1.≡</button>
+      <select id="olType" class="fmt" title="Estilo de los incisos">
+        <option value="">Incisos…</option><option value="decimal">1, 2, 3</option><option value="lower-alpha">a, b, c</option><option value="upper-alpha">A, B, C</option><option value="lower-roman">i, ii, iii</option><option value="upper-roman">I, II, III</option>
+      </select>
+      <button class="bt fmt" id="btnCheck" title="Lista de pendientes">☑</button>
+      <button class="bt fmt" data-cmd="outdent" title="Quitar sangría (Shift+Tab)">⇤</button>
+      <button class="bt fmt" data-cmd="indent" title="Sangría / sub-inciso (Tab)">⇥</button>
+      <span class="sep fmt"></span>
+      <button class="bt fmt" data-cmd="removeFormat" title="Quitar formato">⌫</button>
+      <button class="bt fmt" id="btnTag" title="Agregar etiqueta (#)">#</button>
+      <button class="bt fmt" id="btnInsertVerse" title="Insertar texto bíblico">📖 Texto</button>
+      <span class="grow"></span>
+      <div class="timer" id="timer" title="Cronómetro"><button class="tplay" id="tPlay" title="Iniciar / pausar">▶</button><button class="ttime" id="tTime" title="Opciones del cronómetro">00:00</button></div>
+      <button class="bt" id="btnLock" title="Modo discurso (bloquea la nota)">🔓</button>
+      <button class="bt" id="zOut" title="Letra más chica">A−</button>
+      <button class="bt" id="zIn" title="Letra más grande">A+</button>
+      <button class="bt dOnly" id="btnFocus" title="Modo enfoque">⛶</button>
+      <button class="bt" id="btnMore" title="Más opciones">⋯</button>
+    </div>
+    <div class="scroll" id="scroll">
+      <div class="doc" id="doc">
+        <div class="crumb"><span id="crumb"></span><span id="favMark"></span></div>
+        <textarea class="title" id="title" rows="1" placeholder="Título de la nota" autocomplete="off" spellcheck="true"></textarea>
+        <h1 class="ptitle" id="pTitle"></h1>
+        <div class="meta" id="meta"></div>
+        <div class="lockbar" id="lockbar">🎤<span class="grow"><b>Modo discurso</b><span class="dOnly"> · nota bloqueada · la pantalla no se apaga</span></span><button class="btn" id="btnPanels" title="Mostrar u ocultar tus carpetas y notas">☰ Notas</button><button class="btn" id="btnUnlock">Salir</button></div>
+        <div id="editor" contenteditable="true" spellcheck="true"></div>
+      </div>
+      <div class="noedit" id="noedit" style="display:none"></div>
+    </div>
+    <div class="status"><span id="stLeft">—</span><span id="stRight"></span></div>
+  </main>
+</div>
+
+<!-- Ventanita de versículos -->
+<div class="pop" id="pop">
+  <div class="h"><b id="popRef"></b><span>TNM</span></div>
+  <div class="tx" id="popTx"></div>
+  <div class="act">
+    <button class="btn p" id="popIns">Insertar en la nota</button>
+    <button class="btn" id="popCopy">Copiar</button>
+    <button class="btn" id="popChap">Ver capítulo</button>
+  </div>
+</div>
+
+<div class="ov" id="ov"><div class="modal" id="modal"></div></div>
+<div class="menu" id="menu"></div>
+<div class="toast" id="toast"></div>
+<div class="bub" id="bub"></div>
+<div class="tagsug" id="tagSug"></div>
+<script src="app.js?v=1.3.0"></script>
+</body>
+</html>

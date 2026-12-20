@@ -1,0 +1,9 @@
+# Contiene la contraseña de la base de datos
+app/config.php
+# Texto bíblico con derechos de autor: se genera con tools/epub_a_biblia.py y se sube directo al servidor
+app/data/biblia.json.php
+*.epub
+# Paquetes generados
+dist/
+.DS_Store
+__pycache__/
