@@ -1,7 +1,7 @@
 // JW Notas — service worker: permite abrir la app sin internet.
 // Siempre intenta traer la versión más nueva del servidor; si no hay conexión, usa la guardada.
-const CACHE = 'jwnotas-1.4.0';
-const SHELL = ['./', 'index.html', 'app.css?v=1.4.0', 'app.js?v=1.4.0', 'manifest.webmanifest?v=1.4.0', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'jwnotas-1.4.1';
+const SHELL = ['./', 'index.html', 'app.css?v=1.4.1', 'app.js?v=1.4.1', 'manifest.webmanifest?v=1.4.1', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

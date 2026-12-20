@@ -361,8 +361,8 @@ body.locked .bar .fmt{display:none!important}
 
 /* ======== Espacio superior en iPad y app instalada (reloj y botones de ventana de iPadOS) ======== */
 :root{--topgap:0px}
-body.ipad{--topgap:14px}
-body.ipad.pwa{--topgap:30px}
+/* Solo se agrega espacio si iOS no reservó el suyo (por ejemplo, en una ventana de iPadOS) */
+body.ipad.pwa{--topgap:max(0px, calc(20px - var(--sat)))}
 @media screen and (min-width: 821px){
   .side{padding-top:calc(16px + var(--sat) + var(--topgap))}
   .list{padding-top:calc(16px + var(--sat) + var(--topgap))}

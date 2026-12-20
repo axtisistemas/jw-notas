@@ -2,6 +2,9 @@
 
 Las versiones más nuevas van arriba. La app muestra al administrador las notas de cada versión nueva antes de instalarla.
 
+## [1.4.1] - 2026-12-19
+- 📱 iPad: se quitó el espacio de más arriba; solo se agrega margen cuando iOS no reserva la zona del reloj.
+
 ## [1.4.0] - 2026-12-19
 - #️⃣ Las etiquetas ya no llenan el menú lateral: ahora hay un solo renglón **Etiquetas** que abre un panel flotante (a la derecha en computadora, encima en celular) con buscador.
 - 🔓 El repositorio es público: la clave de GitHub pasó a *Opciones avanzadas* (ya no hace falta).
