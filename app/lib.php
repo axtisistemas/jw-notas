@@ -4,8 +4,14 @@ declare(strict_types=1);
 if (basename($_SERVER['SCRIPT_FILENAME'] ?? '') === 'lib.php') { http_response_code(403); exit; }
 
 function cfg(): array {
+    // Usa config.php si existe; si no (por ejemplo en Docker), toma los datos de variables de entorno.
     static $c = null;
-    if ($c === null) $c = require __DIR__ . '/config.php';
+    if ($c === null) {
+        if (is_file(__DIR__ . '/config.php')) $c = require __DIR__ . '/config.php';
+        else $c = ['db_host' => getenv('DB_HOST') ?: 'localhost', 'db_name' => getenv('DB_NAME') ?: 'jwnotas',
+                   'db_user' => getenv('DB_USER') ?: 'jwnotas', 'db_pass' => getenv('DB_PASS') ?: ''];
+        if (getenv('DB_PORT')) $c['db_port'] = getenv('DB_PORT');
+    }
     return $c;
 }
 
@@ -13,7 +19,7 @@ function db(): PDO {
     static $pdo = null;
     if ($pdo) return $pdo;
     $c = cfg();
-    $pdo = new PDO("mysql:host={$c['db_host']};dbname={$c['db_name']};charset=utf8mb4", $c['db_user'], $c['db_pass'], [
+    $pdo = new PDO("mysql:host={$c['db_host']}" . (!empty($c['db_port']) ? ";port={$c['db_port']}" : '') . ";dbname={$c['db_name']};charset=utf8mb4", $c['db_user'], $c['db_pass'], [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,

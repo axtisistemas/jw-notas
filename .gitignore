@@ -7,3 +7,6 @@ app/data/biblia.json.php
 dist/
 .DS_Store
 __pycache__/
+
+# Contraseñas de Docker
+.env

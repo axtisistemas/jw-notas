@@ -1,0 +1,43 @@
+# JW Notas con Docker: la app + su base de datos MariaDB.
+# Uso:  docker compose up -d --build
+# Cambia las contraseñas (o ponlas en un archivo .env junto a este, ver .env.example).
+services:
+  app:
+    build: .
+    image: jwnotas:latest
+    container_name: jwnotas
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: jwnotas
+      DB_USER: jwnotas
+      DB_PASS: ${DB_PASS:-cambia-esta-contraseña}
+    ports:
+      - "${JWNOTAS_PORT:-8080}:80"
+    volumes:
+      # Los archivos de la app viven en un volumen para que las actualizaciones desde GitHub se conserven
+      - jwnotas_app:/var/www/html
+
+  db:
+    image: mariadb:11
+    container_name: jwnotas-db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: jwnotas
+      MARIADB_USER: jwnotas
+      MARIADB_PASSWORD: ${DB_PASS:-cambia-esta-contraseña}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASS:-cambia-esta-otra-contraseña}
+    volumes:
+      - jwnotas_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  jwnotas_app:
+  jwnotas_db:

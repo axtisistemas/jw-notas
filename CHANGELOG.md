@@ -2,6 +2,11 @@
 
 Las versiones más nuevas van arriba. La app muestra al administrador las notas de cada versión nueva antes de instalarla.
 
+## [1.3.1] - 2026-12-19
+- 🐳 **Docker:** `Dockerfile` y `docker-compose.yml` (app + MariaDB). Configuración por variables de entorno cuando no hay `config.php`.
+- 🌐 Instrucciones de instalación para cualquier hosting, con guías para cPanel, Plesk, HestiaCP, Docker y Portainer.
+- Los respaldos de las actualizaciones se guardan fuera de la carpeta pública también en cPanel y Plesk.
+
 ## [1.3.0] - 2026-12-19
 - 🔄 **Actualizaciones desde GitHub:** sección *Actualizaciones* para el administrador, con modo automático, preguntar, solo avisar o manual. Respaldo antes de instalar y opción de regresar a la versión anterior.
 

@@ -1,0 +1,7 @@
+.git
+dist
+tools
+*.md
+.env
+.env.example
+app/config.php

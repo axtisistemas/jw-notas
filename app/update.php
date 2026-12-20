@@ -95,9 +95,19 @@ function upd_check(bool $force): array {
 
 // ---------- Respaldo ----------
 function upd_backup_dir(): string {
-    $priv = dirname(__DIR__) . '/private';            // HestiaCP: /home/usuario/web/dominio/private (fuera de public_html)
-    $dir = (is_dir($priv) && is_writable($priv)) ? $priv . '/jwnotas-respaldos' : __DIR__ . '/data/respaldos';
-    if (!is_dir($dir)) { @mkdir($dir, 0750, true); @file_put_contents($dir . '/.htaccess', "Require all denied\n"); @file_put_contents($dir . '/index.html', ''); }
+    // Los respaldos se guardan FUERA de la carpeta pública cuando se puede:
+    //  - HestiaCP/Plesk: carpeta "private" junto a public_html/httpdocs
+    //  - cPanel y otros: la carpeta de arriba de public_html (si la app está en la raíz del dominio)
+    //  - si no hay permiso: data/respaldos (protegida y con nombres imposibles de adivinar)
+    $app = realpath(__DIR__) ?: __DIR__; $root = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? '')) ?: '';
+    $parent = dirname($app); $dir = null;
+    if ($root !== '' && $app === $root) {
+        if (is_dir($parent . '/private') && is_writable($parent . '/private')) $dir = $parent . '/private/jwnotas-respaldos';
+        elseif (is_writable($parent)) $dir = $parent . '/jwnotas-respaldos';
+    }
+    if ($dir === null) $dir = __DIR__ . '/data/respaldos';
+    if (!is_dir($dir) && !@mkdir($dir, 0750, true) && $dir !== __DIR__ . '/data/respaldos') { $dir = __DIR__ . '/data/respaldos'; @mkdir($dir, 0750, true); }
+    @file_put_contents($dir . '/.htaccess', "Require all denied\n"); if (!is_file($dir . '/index.html')) @file_put_contents($dir . '/index.html', '');
     return $dir;
 }
 function upd_files_list(string $root): array {
@@ -128,7 +138,7 @@ function upd_safe_rel(string $rel): bool {
 }
 function upd_install(): array {
     $cap = upd_capabilities();
-    if (!$cap['zip']) throw new RuntimeException('Tu servidor no tiene la extensión ZIP de PHP. En HestiaCP: instala php-zip para tu versión de PHP.');
+    if (!$cap['zip']) throw new RuntimeException('Tu servidor no tiene la extensión ZIP de PHP. Actívala en tu panel (cPanel: Seleccionar versión de PHP → zip; Plesk: Configuración de PHP; HestiaCP/VPS: instala php-zip).');
     if (!$cap['write']) throw new RuntimeException('PHP no tiene permiso de escribir en la carpeta de la app.');
     $c = upd_config();
     $tmp = tempnam(sys_get_temp_dir(), 'jwn'); if ($tmp === false) throw new RuntimeException('No se pudo crear un archivo temporal.');
