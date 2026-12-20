@@ -1,5 +1,5 @@
 "use strict";
-const APP_V = '1.3.1';
+const APP_V = '1.4.0';
 /* =====================================================================
    JW Notas — versión web (funciona sin conexión y sincroniza)
    ===================================================================== */
@@ -497,7 +497,7 @@ ed.addEventListener('keydown', e => {
 let lastEnterInBq = null, lastEnterT = 0;
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); syncEditor(); persistNow(); sync(); toast('Guardado'); }
-  if (e.key === 'Escape') { hidePop(); hideBub(); closeModal(); hideMenu(); }
+  if (e.key === 'Escape') { hidePop(); hideBub(); closeModal(); hideMenu(); closeTagFly(); }
 });
 
 /* ---------- Limpieza de HTML (al pegar y al recibir notas) ---------- */
@@ -596,11 +596,46 @@ function tagIndex() { const idx = new Map();
   liveNotes().forEach(n => tagsOf(n).forEach(t => { const e = idx.get(t.k); if (e) e.count++; else idx.set(t.k, { k: t.k, name: t.name, count: 1 }); }));
   return [...idx.values()].sort((a, b) => a.name.localeCompare(b.name, 'es')); }
 function renderTags() {
-  const list = tagIndex(), box = $('tags'); $('tagSec').style.display = list.length ? '' : 'none'; box.innerHTML = '';
-  list.forEach(t => { const d = document.createElement('div'); d.className = 'f' + (view.type === 'tag' && view.k === t.k ? ' on' : '');
-    d.innerHTML = `<span class="tw">#</span><span class="nm">${esc(t.name)}</span><small>${t.count}</small>`;
-    d.onclick = () => setView({ type: 'tag', k: t.k, name: t.name }); box.appendChild(d); });
+  const list = tagIndex(), row = $('tagRow');
+  row.style.display = list.length ? '' : 'none';
+  row.classList.toggle('on', view.type === 'tag');
+  $('tagRowName').textContent = view.type === 'tag' ? 'Etiquetas · #' + view.name : 'Etiquetas';
+  $('cTags').textContent = list.length || '';
+  if (tagFly.classList.contains('show')) fillTagFly();
 }
+// Panel flotante de etiquetas (a la derecha del menú; en celular, encima)
+const tagFly = $('tagFly'); let tagFlyT = null, tagFlyQ = '';
+function fillTagFly() {
+  const list = tagIndex(), q = norm(tagFlyQ);
+  const shown = q ? list.filter(t => t.k.includes(q)) : list;
+  $('tagFlyList').innerHTML = shown.length ? shown.map(t => `<button class="tf-i${view.type === 'tag' && view.k === t.k ? ' on' : ''}" data-k="${esc(t.k)}"><span>#${esc(t.name)}</span><small>${t.count}</small></button>`).join('')
+    : '<div class="tf-empty">No hay etiquetas con ese nombre</div>';
+  $('tagFlyList').querySelectorAll('.tf-i').forEach(b => b.onclick = () => { const t = list.find(x => x.k === b.dataset.k); closeTagFly(); setView({ type: 'tag', k: t.k, name: t.name }); });
+  $('tagFlyClear').style.display = view.type === 'tag' ? '' : 'none';
+}
+function openTagFly() {
+  clearTimeout(tagFlyT); if (tagFly.classList.contains('show')) return;
+  tagFlyQ = ''; $('tagFlyQ').value = ''; $('tagFlyQ').style.display = tagIndex().length > 8 ? '' : 'none';
+  fillTagFly(); tagFly.classList.add('show');
+  if (isMobile()) { tagFly.style.left = ''; tagFly.style.top = ''; return; }
+  const r = $('tagRow').getBoundingClientRect(), side = document.querySelector('.side').getBoundingClientRect();
+  tagFly.style.left = (side.right + 6) + 'px';
+  const h = tagFly.offsetHeight; tagFly.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - h - 8)) + 'px';
+}
+function closeTagFly() { clearTimeout(tagFlyT); tagFly.classList.remove('show'); }
+function closeTagFlySoon() { clearTimeout(tagFlyT); tagFlyT = setTimeout(() => { if (document.activeElement !== $('tagFlyQ')) closeTagFly(); }, 350); }
+$('tagRow').addEventListener('mouseenter', () => { if (!isMobile() && matchMedia('(hover: hover)').matches) openTagFly(); });
+$('tagRow').addEventListener('mouseleave', () => { if (!isMobile()) closeTagFlySoon(); });
+$('tagRow').addEventListener('click', () => { if (tagFly.classList.contains('show') && isMobile()) closeTagFly(); else openTagFly(); });
+tagFly.addEventListener('mouseenter', () => clearTimeout(tagFlyT));
+tagFly.addEventListener('mouseleave', () => { if (!isMobile()) closeTagFlySoon(); });
+$('tagFlyQ').addEventListener('input', e => { tagFlyQ = e.target.value; fillTagFly(); });
+$('tagFlyQ').addEventListener('blur', () => { if (!isMobile()) closeTagFlySoon(); });
+$('tagFlyClose').onclick = closeTagFly;
+$('tagFlyClear').onclick = () => { closeTagFly(); setView({ type: 'all' }); };
+document.addEventListener('mousedown', e => { if (tagFly.classList.contains('show') && !tagFly.contains(e.target) && !$('tagRow').contains(e.target)) closeTagFly(); });
+document.addEventListener('touchstart', e => { if (tagFly.classList.contains('show') && !tagFly.contains(e.target) && !$('tagRow').contains(e.target)) closeTagFly(); }, { passive: true });
+
 // Sugerencias al escribir #
 const sug = $('tagSug'); let sugItems = [], sugI = 0, sugCtx = null, sugMoved = false;
 function tagTyping() {
@@ -1064,12 +1099,14 @@ async function updatesPanel() {
     ${warn.length ? `<p class="upd-warn">⚠️ No se podrán instalar actualizaciones: ${warn.join('; ')}.</p>` : ''}
     <label class="upd-l">Modo</label>
     <select class="inp" id="uMode">${Object.entries(UPD_MODES).map(([k, t]) => `<option value="${k}" ${g.mode === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <p class="hint" style="margin-top:10px">Se descarga de <b>github.com/${esc(g.repo)}</b> (rama ${esc(g.branch)}).</p>
+    <details class="upd-adv" ${g.has_token ? 'open' : ''}><summary>Opciones avanzadas</summary>
     <div class="frm"><div><label class="upd-l">Repositorio de GitHub</label><input class="inp" id="uRepo" value="${esc(g.repo)}" placeholder="usuario/repositorio" autocapitalize="none"></div>
       <div><label class="upd-l">Rama</label><input class="inp" id="uBranch" value="${esc(g.branch)}" placeholder="main" autocapitalize="none"></div></div>
-    <label class="upd-l">Clave de acceso de GitHub (token) ${g.has_token ? '<span class="tag">guardada ✓</span>' : ''}</label>
-    <input class="inp" id="uToken" type="password" placeholder="${g.has_token ? 'Déjalo vacío para conservar la guardada' : 'Solo si el repositorio es privado'}" autocomplete="off">
-    <div class="hint">Solo hace falta mientras el repositorio sea privado. En GitHub: Settings → Developer settings → Fine-grained tokens → acceso solo a este repositorio con permiso <b>Contents: Read-only</b>.
-      ${g.has_token ? '<a href="#" id="uDelTok">Borrar la clave guardada</a>' : ''}</div>
+    <label class="upd-l">Clave de GitHub (token) — solo si el repositorio fuera privado ${g.has_token ? '<span class="tag">guardada ✓</span>' : ''}</label>
+    <input class="inp" id="uToken" type="password" placeholder="${g.has_token ? 'Déjalo vacío para conservar la guardada' : 'No hace falta: el repositorio es público'}" autocomplete="off">
+    ${g.has_token ? '<div class="hint"><a href="#" id="uDelTok">Borrar la clave guardada</a> (ya no se necesita si el repositorio es público)</div>' : ''}
+    </details>
     <div id="uRes" class="upd-res"></div></div>
     <div class="mf">${g.has_backup ? '<button class="btn" id="uBack">Regresar a la versión anterior</button>' : ''}<button class="btn" id="uSave">Guardar</button><button class="btn p" id="uCheck">Buscar actualizaciones</button></div>`, true);
   $('uClose').onclick = closeModal;

@@ -14,7 +14,7 @@ Se instala en cualquier hosting con **PHP y MySQL/MariaDB** (cPanel, Plesk, Hest
 - Resaltado en 6 colores (estilo JW Library) que se adaptan al modo oscuro.
 - Globito al seleccionar texto: colores, negrita, cursiva, subrayado, copiar y cortar.
 - Atajos al inicio de un renglón: `#`, `##`, `-`, `1.`, `a)`, `[]`, `>` + espacio.
-- **Etiquetas** (`#ilustración`, `#pregunta`) con sugerencias y filtro en la barra lateral.
+- **Etiquetas** (`#ilustración`, `#pregunta`) con sugerencias al escribir y un panel flotante para filtrar por etiqueta.
 
 **Biblia**
 - Las citas se detectan solas (`Juan 3:16`, `Sal. 37:29`, `1 Cor. 13:4-7`, `Rom. 8:20, 21; 12:2`) con abreviaturas en español.
@@ -150,8 +150,6 @@ cp .env.example .env        # y cambia las contraseñas dentro de .env
 docker compose up -d --build
 ```
 
-Mientras el repositorio sea privado, `git clone` te pedirá tu usuario de GitHub y, como contraseña, un **token** con permiso de lectura.
-
 Después:
 
 ```bash
@@ -172,7 +170,6 @@ docker exec jwnotas rm /var/www/html/install.php
    - *Repository URL*: `https://github.com/axtisistemas/jw-notas`
    - *Repository reference*: `refs/heads/main`
    - *Compose path*: `docker-compose.yml`
-   - Si el repositorio es privado, activa **Authentication**: usuario de GitHub y un **token** con permiso de lectura como contraseña.
 3. En **Environment variables** agrega `DB_PASS`, `DB_ROOT_PASS` y, si quieres otro puerto, `JWNOTAS_PORT`.
 4. **Deploy the stack.**
 5. Sube la Biblia desde la consola del servidor (por SSH) con el comando `docker cp` de la sección anterior.
@@ -204,7 +201,7 @@ En la app, como administrador: **menú de tu nombre → 🔄 Actualizaciones**.
 | **Solo avisar** | Muestra un aviso; instalas cuando quieras. |
 | **Manual** | Solo revisa cuando presionas *Buscar actualizaciones*. |
 
-- Mientras el repositorio sea **privado**, la app necesita una **clave de GitHub (token)**: *Settings → Developer settings → Personal access tokens → Fine-grained tokens*, acceso **solo a este repositorio** con permiso **Contents: Read-only**. Si el repositorio se hace público, la clave ya no hace falta.
+- El repositorio es **público**, así que no hace falta ninguna clave. Si instalas desde un repositorio **privado** (por ejemplo, una copia tuya), en *Opciones avanzadas* puedes poner el repositorio, la rama y una clave de GitHub (*Fine-grained token* con permiso **Contents: Read-only**).
 - Antes de instalar se guarda un **respaldo** de los archivos, fuera de la carpeta pública cuando el hosting lo permite (si no, en `data/respaldos`, protegida). Desde la misma sección se puede **regresar a la versión anterior**.
 - Nunca se tocan `config.php`, la Biblia ni `install.php`. Las notas están en la base de datos y no se ven afectadas.
 

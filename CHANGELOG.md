@@ -2,6 +2,10 @@
 
 Las versiones más nuevas van arriba. La app muestra al administrador las notas de cada versión nueva antes de instalarla.
 
+## [1.4.0] - 2026-12-19
+- #️⃣ Las etiquetas ya no llenan el menú lateral: ahora hay un solo renglón **Etiquetas** que abre un panel flotante (a la derecha en computadora, encima en celular) con buscador.
+- 🔓 El repositorio es público: la clave de GitHub pasó a *Opciones avanzadas* (ya no hace falta).
+
 ## [1.3.1] - 2026-12-19
 - 🐳 **Docker:** `Dockerfile` y `docker-compose.yml` (app + MariaDB). Configuración por variables de entorno cuando no hay `config.php`.
 - 🌐 Instrucciones de instalación para cualquier hosting, con guías para cPanel, Plesk, HestiaCP, Docker y Portainer.
