@@ -1,5 +1,5 @@
 "use strict";
-const APP_V = '1.4.1';
+const APP_V = '1.5.0';
 /* =====================================================================
    JW Notas — versión web (funciona sin conexión y sincroniza)
    ===================================================================== */
@@ -255,14 +255,13 @@ function renderTree() {
       if (a === 'del') { e.stopPropagation(); deleteFolder(f); return; }
       if (e.target.classList.contains('tw') && kids) { f.open = !f.open; touchFolder(f); renderTree(); return; }
       setView({ type: 'folder', id: f.id }); };
-    let pressT; d.addEventListener('touchstart', () => { pressT = setTimeout(() => folderMenu(f, d), 550); }, { passive: true });
-    d.addEventListener('touchend', () => clearTimeout(pressT)); d.addEventListener('touchmove', () => clearTimeout(pressT), { passive: true });
+    attachLongPress(d, () => folderMenu(f, d));
     d.oncontextmenu = e => { e.preventDefault(); folderMenu(f, d); };
     d.ondragover = e => { e.preventDefault(); d.classList.add('drop'); };
     d.ondragleave = () => d.classList.remove('drop');
     d.ondrop = e => { e.preventDefault(); d.classList.remove('drop'); const n = S.notes.find(x => x.id === e.dataTransfer.getData('text/note'));
       if (n) { n.folder = f.id; n.deleted = false; touchNote(n, false); renderAll(); toast(`Nota movida a “${f.name}”`); } };
-    t.appendChild(d); if (f.open) add(f.id, depth + 1);
+    t.appendChild(makeSwipeRow(d, folderSwipeActions(f))); if (f.open) add(f.id, depth + 1);
   });
   add(null, 0);
   if (!liveFolders().length) t.innerHTML = '<div style="font-size:12px;color:var(--sidemute);padding:6px 10px">Sin carpetas. Crea una con ＋</div>';
@@ -315,12 +314,14 @@ function renderList() {
   const ns = notesForView(); $('lTitle').textContent = viewTitle();
   $('lCount').textContent = (ns.length === 1 ? '1 nota' : ns.length + ' notas') + ' · ordenadas por fecha';
   if (view.type === 'trash' && ns.length) $('lCount').innerHTML = ns.length + ' nota(s) · <a href="#" id="emptyTrash" style="color:var(--acc)">Vaciar papelera</a>';
-  const box = $('notes'); box.innerHTML = '';
+  const box = $('notes'); box.innerHTML = ''; renderChips();
   if (!ns.length) box.innerHTML = `<div class="empty">${view.type === 'trash' ? 'La papelera está vacía.' : view.type === 'search' ? 'No se encontró nada.' : 'No hay notas aquí todavía.<br>Usa “＋ Nueva nota”.'}</div>`;
   const q = view.type === 'search' ? view.q : '';
   const hl = s => { if (!q) return esc(s); const ns2 = norm(s), qq = norm(q); let o = '', i = 0, k; while ((k = ns2.indexOf(qq, i)) >= 0) { o += esc(s.slice(i, k)) + '<mark>' + esc(s.slice(k, k + qq.length)) + '</mark>'; i = k + qq.length; } return o + esc(s.slice(i)); };
+  let lastGroup = null; const grouping = isMobile() && !['search', 'trash', 'recent'].includes(view.type);
   ns.forEach(n => {
-    const d = document.createElement('div'); d.className = 'n' + (n.id === curId ? ' on' : ''); d.draggable = !isMobile();
+    if (grouping) { const g = dateGroup(n.updated); if (g !== lastGroup) { lastGroup = g; const h = document.createElement('div'); h.className = 'lgroup'; h.textContent = g; box.appendChild(h); } }
+    const d = document.createElement('div'); d.className = 'n' + (n.id === curId ? ' on' : ''); d.draggable = !isTouch();
     const txt = textOf(n.html); let snip = txt.slice(0, 140);
     if (q) { const i = norm(txt).indexOf(norm(q)); if (i > 40) snip = '…' + txt.slice(i - 30, i + 110); }
     const where = (view.type !== 'folder' && n.folder) ? esc(folderPath(n.folder)) : '';
@@ -328,7 +329,8 @@ function renderList() {
     d.innerHTML = `<b>${n.locked ? '🎤 ' : ''}${n.fav ? '⭐ ' : ''}${hl(n.title || 'Sin título')}</b><p>${snip ? hl(snip) : 'Sin contenido'}</p>${tg ? '<div class="chips">' + tg + '</div>' : ''}<i><span>${fmtDate(n.updated)}${n.dirty ? ' · ⏳' : ''}</span><span>${where}</span></i>`;
     d.onclick = () => { openNote(n.id); if (isMobile()) goMobile('edit'); };
     d.ondragstart = e => e.dataTransfer.setData('text/note', n.id);
-    box.appendChild(d);
+    const row = makeSwipeRow(d, noteSwipeActions(n)); attachLongPress(d, (x, y) => noteMenu(n, x, y));
+    box.appendChild(row);
   });
   const et = $('emptyTrash'); if (et) et.onclick = async e => { e.preventDefault();
     if (await askConfirm('Vaciar papelera', 'Se borrarán <b>para siempre</b> todas las notas de la papelera, en todos tus dispositivos. Esto no se puede deshacer.', 'Vaciar')) {
@@ -602,6 +604,9 @@ function renderTags() {
   $('tagRowName').textContent = view.type === 'tag' ? 'Etiquetas · #' + view.name : 'Etiquetas';
   $('cTags').textContent = list.length || '';
   if (tagFly.classList.contains('show')) fillTagFly();
+  const tc = $('tagChips'); $('tagChipsSec').classList.toggle('none', !list.length);
+  tc.innerHTML = list.map(t => `<button class="tag${view.type === 'tag' && view.k === t.k ? ' on' : ''}" data-k="${esc(t.k)}">#${esc(t.name)} <small>${t.count}</small></button>`).join('');
+  tc.querySelectorAll('.tag').forEach(b => b.onclick = () => { const t = list.find(x => x.k === b.dataset.k); setView({ type: 'tag', k: t.k, name: t.name }); });
 }
 // Panel flotante de etiquetas (a la derecha del menú; en celular, encima)
 const tagFly = $('tagFly'); let tagFlyT = null, tagFlyQ = '';
@@ -987,22 +992,23 @@ $('btnMore').onclick = () => { const n = cur(); if (!n) return; const r = $('btn
      ['📝 Descargar como Markdown (.md)', () => noteAction('md')], ['💾 Exportar nota (para importarla en JW Notas)', () => noteAction('json')], ['📄 Descargar como texto (.txt)', () => noteAction('txt')], ['🖨 Imprimir', () => noteAction('print')], '-',
      ['🗑 Mover a la papelera', () => noteAction('del')]];
   showMenu(items, r.right - 280, r.bottom); };
-async function noteAction(a) { const n = cur(); if (!n) return; syncEditor();
+async function noteAction(a, nn) { const n = nn || cur(); if (!n) return; syncEditor(); const isCur = n.id === curId;
   if (a === 'fav') { n.fav = !n.fav; touchNote(n, false); renderAll(); renderMeta(); }
   if (a === 'move') { openModal(`<div class="mh">Mover “${esc(n.title || 'Sin título')}”</div><div class="mb"><select class="inp" id="mvSel"><option value="">(Sin carpeta)</option>${
       (function opts(pid, d) { return childFolders(pid).map(f => `<option value="${f.id}" ${f.id === n.folder ? 'selected' : ''}>${'   '.repeat(d)}📁 ${esc(f.name)}</option>` + opts(f.id, d + 1)).join(''); })(null, 0)}</select></div>
       <div class="mf"><button class="btn" id="mNo">Cancelar</button><button class="btn p" id="mOk">Mover</button></div>`);
-    $('mNo').onclick = closeModal; $('mOk').onclick = () => { n.folder = $('mvSel').value || null; closeModal(); touchNote(n, false); renderAll(); openNote(n.id); toast('Nota movida'); }; }
-  if (a === 'dup') { const c = { ...n, id: uid(), title: (n.title || 'Sin título') + ' (copia)', created: Date.now(), updated: Date.now(), fav: false, locked: false, rev: 0, dirty: true }; S.notes.push(c); persist(); renderAll(); openNote(c.id); }
+    $('mNo').onclick = closeModal; $('mOk').onclick = () => { n.folder = $('mvSel').value || null; closeModal(); touchNote(n, false); renderAll(); if (isCur) openNote(n.id); toast('Nota movida'); }; }
+  if (a === 'dup') { const c = { ...n, id: uid(), title: (n.title || 'Sin título') + ' (copia)', created: Date.now(), updated: Date.now(), fav: false, locked: false, rev: 0, dirty: true }; S.notes.push(c); persist(); renderAll(); if (isCur) openNote(c.id); else toast('Nota duplicada'); }
   if (a === 'md') download(safeName(n.title) + '.md', (n.title ? '# ' + n.title + '\n\n' : '') + htmlToMd(n.html), 'text/markdown');
   if (a === 'json') download(safeName(n.title) + '.json', JSON.stringify({ app: 'JW Notas', type: 'nota', note: { title: n.title, html: n.html } }, null, 1), 'application/json');
   if (a === 'txt') { const d = document.createElement('div'); d.innerHTML = n.html; d.querySelectorAll('li').forEach(li => li.prepend('• ')); d.querySelectorAll('p,li,h1,h2,h3,blockquote').forEach(x => x.append('\n'));
     download(safeName(n.title) + '.txt', (n.title ? n.title + '\n\n' : '') + d.textContent.replace(/\n{3,}/g, '\n\n'), 'text/plain'); }
   if (a === 'print') window.print();
-  if (a === 'del') { n.deleted = true; n.delAt = Date.now(); n.locked = false; touchNote(n, false); renderAll(); openNote(firstInView()); toast('Nota enviada a la papelera'); }
-  if (a === 'restore') { n.deleted = false; if (n.folder && !liveFolders().find(f => f.id === n.folder)) n.folder = null; touchNote(n, false); renderAll(); openNote(n.id); toast('Nota restaurada'); }
+  if (a === 'del') { n.deleted = true; n.delAt = Date.now(); n.locked = false; touchNote(n, false); renderAll(); if (isCur) openNote(firstInView());
+    toast('Nota enviada a la papelera', 5000, ['Deshacer', () => { n.deleted = false; touchNote(n, false); renderAll(); }]); }
+  if (a === 'restore') { n.deleted = false; if (n.folder && !liveFolders().find(f => f.id === n.folder)) n.folder = null; touchNote(n, false); renderAll(); if (isCur) openNote(n.id); toast('Nota restaurada'); }
   if (a === 'purge') { if (await askConfirm('Borrar para siempre', `¿Borrar “${esc(n.title || 'Sin título')}” definitivamente, en todos tus dispositivos? No se puede deshacer.`, 'Borrar')) {
-    n.purged = true; n.html = ''; n.title = ''; touchNote(n); curId = null; renderAll(); openNote(firstInView()); } }
+    n.purged = true; n.html = ''; n.title = ''; touchNote(n); if (isCur) curId = null; renderAll(); if (isCur) openNote(firstInView()); } }
 }
 
 /* ---------- Usuario: menú, contraseña y administración ---------- */
@@ -1148,14 +1154,207 @@ function showCredits() {
 // Color de la barra del sistema (donde está el reloj) según la pantalla visible
 function paintTopBar() { const dark = document.body.classList.contains('dark'); const side = isMobile() && document.body.classList.contains('mv-side');
   $('themeColor').setAttribute('content', side ? (dark ? '#11161c' : '#1e2a38') : (dark ? '#1b2129' : (isMobile() && document.body.classList.contains('mv-list') ? '#f8f9fb' : '#ffffff'))); }
-function goMobile(v) { document.body.classList.remove('mv-side', 'mv-list', 'mv-edit'); document.body.classList.add('mv-' + v); paintTopBar();
-  if (v === 'edit') { history.pushState({ mv: 'edit' }, ''); requestAnimationFrame(fitTitle); } }
-$('mBack').onclick = () => { syncEditor(); hideBub(); hidePop(); if (history.state && history.state.mv === 'edit') history.back(); else goMobile('list'); renderList(); };
-window.addEventListener('popstate', () => { if (isMobile() && document.body.classList.contains('mv-edit')) { syncEditor(); goMobile('list'); renderList(); } });
+let backTo = 'list';
+function goMobile(v) {
+  const was = ['side', 'list', 'pane'].find(x => document.body.classList.contains('mv-' + x));
+  if (v === 'edit' && was) backTo = was;
+  document.body.classList.remove('mv-side', 'mv-list', 'mv-edit', 'mv-pane'); document.body.classList.add('mv-' + v); paintTopBar();
+  if (v === 'list') markTab('notas'); else if (v === 'side') markTab('carpetas');
+  if (v === 'edit') { history.pushState({ mv: 'edit' }, ''); requestAnimationFrame(fitTitle); }
+}
+function leaveEditor() { syncEditor(); hideBub(); hidePop(); hideMfmt(); ed.blur(); goMobile(backTo === 'edit' ? 'list' : backTo); if (backTo === 'pane') markTab(curPane); renderList(); if (curPane === 'buscar' && backTo === 'pane') renderSearch(); }
+$('mBack').onclick = () => { if (history.state && history.state.mv === 'edit') history.back(); else leaveEditor(); };
+window.addEventListener('popstate', () => { if (isMobile() && document.body.classList.contains('mv-edit')) leaveEditor(); });
 $('mMenu').onclick = () => goMobile('side'); $('mCloseSide').onclick = () => goMobile('list');
 
-let toastT; function toast(t, ms = 1900) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
+let toastT; function toast(t, ms = 1900, action) { const el = $('toast'); el.textContent = t; el.classList.toggle('act', !!action);
+  if (action) { const b = document.createElement('button'); b.textContent = action[0]; b.onclick = () => { el.classList.remove('show'); action[1](); }; el.appendChild(b); }
+  el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
 $('btnNewFolder').onclick = () => newFolder(null);
+
+/* =====================================================================
+   PESTAÑAS (celular y iPad), DESLIZAR, MENÚ AL MANTENER PRESIONADO
+   ===================================================================== */
+const isTouch = () => document.body.classList.contains('touch');
+const isTablet = () => isTouch() && !isMobile();
+let curTab = 'notas', curPane = null;
+function markTab(t) { curTab = t; document.querySelectorAll('#tabbar .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); }
+function setTab(t) {
+  hidePop(); hideBub(); closeTagFly(); hideMenu();
+  if (t === 'buscar' || t === 'biblia' || t === 'yo') {
+    curPane = t; ['buscar', 'biblia', 'yo'].forEach(x => $('pane' + x[0].toUpperCase() + x.slice(1)).classList.toggle('show', x === t));
+    if (t === 'buscar') { renderSearch(); setTimeout(() => $('sq').focus(), 50); }
+    if (t === 'biblia') renderBiblePane();
+    if (t === 'yo') renderYo();
+  } else { curPane = null; document.querySelectorAll('.xpane').forEach(x => x.classList.remove('show')); }
+  document.body.classList.toggle('pane-open', !!curPane);
+  if (isMobile()) { if (t === 'notas') goMobile('list'); else if (t === 'carpetas') goMobile('side'); else goMobile('pane'); }
+  else document.body.classList.toggle('hide-side', t === 'notas');
+  markTab(t);
+}
+document.querySelectorAll('#tabbar .tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+$('fab').onclick = newNote;
+
+// Filtros rápidos arriba de la lista (celular)
+function renderChips() {
+  const box = $('lChips'); if (!box) return;
+  const chips = [['all', 'Todas'], ['fav', '⭐ Favoritas'], ['recent', '🕘 Recientes']];
+  let h = chips.map(([k, t]) => `<button class="lchip${view.type === k ? ' on' : ''}" data-v="${k}">${t}</button>`).join('');
+  if (view.type === 'folder' || view.type === 'tag' || view.type === 'trash') h = `<button class="lchip on" data-v="all">${view.type === 'folder' ? '📁 ' : view.type === 'tag' ? '' : '🗑 '}${esc(viewTitle())} ✕</button>` + h.replace(' on"', '"');
+  box.innerHTML = h;
+  box.querySelectorAll('.lchip').forEach(b => b.onclick = () => setView({ type: b.dataset.v }));
+}
+function dateGroup(t) { const d = new Date(t), now = new Date(), day = 864e5, start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (t >= start) return 'HOY'; if (t >= start - day) return 'AYER'; if (t >= start - 6 * day) return 'ESTA SEMANA';
+  if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) return 'ESTE MES'; return 'ANTERIORES'; }
+
+// ---------- Motor de deslizar ----------
+let openRow = null;
+function swipeClose(row) { if (!row) return; row._off = 0; row._open = false; const c = row.querySelector('.swc'); if (c) c.style.transform = ''; row.classList.remove('show-l', 'show-r'); if (openRow === row) openRow = null; }
+function makeSwipeRow(card, acts) {
+  const row = document.createElement('div'); row.className = 'swrow';
+  const L = acts.left || [], R = acts.right || [];
+  const mk = (list, side) => { const w = document.createElement('div'); w.className = 'sacts ' + side;
+    list.forEach(a => { const b = document.createElement('button'); b.className = 'sa'; b.style.background = a.color; b.innerHTML = `<span class="si">${a.icon}</span>${a.label}`;
+      b.onclick = e => { e.stopPropagation(); swipeClose(row); a.run(); }; w.appendChild(b); }); return w; };
+  if (L.length) row.appendChild(mk(L, 'left')); if (R.length) row.appendChild(mk(R, 'right'));
+  card.classList.add('swc'); row.appendChild(card);
+  if (!isTouch() || (!L.length && !R.length)) return row;
+  const AW = 74, lw = L.length * AW, rw = R.length * AW;
+  let sx = 0, sy = 0, dx = 0, drag = null, base = 0;
+  const set = (x, anim) => { card.style.transition = anim ? 'transform .2s ease' : 'none'; card.style.transform = x ? `translateX(${x}px)` : ''; row.classList.toggle('show-l', x > 0); row.classList.toggle('show-r', x < 0); };
+  card.addEventListener('touchstart', e => { if (openRow && openRow !== row) swipeClose(openRow); const t = e.touches[0]; sx = t.clientX; sy = t.clientY; drag = null; base = row._off || 0; dx = base; }, { passive: true });
+  card.addEventListener('touchmove', e => { const t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
+    if (drag === null) { if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.2) drag = true; else if (Math.abs(my) > 10) drag = false; }
+    if (!drag) return; e.preventDefault();
+    dx = base + mx; if (!lw && dx > 0) dx = 0; if (!rw && dx < 0) dx = 0;
+    dx = Math.max(-row.offsetWidth, Math.min(dx, lw ? lw + 30 : 0)); set(dx, false); }, { passive: false });
+  card.addEventListener('touchend', () => { if (!drag) return;
+    row._sup = true; setTimeout(() => row._sup = false, 350);
+    if (dx < -row.offsetWidth * 0.62 && acts.full) { set(-row.offsetWidth, true); setTimeout(() => { swipeClose(row); acts.full(); }, 180); return; }
+    const target = dx < -rw / 2 ? -rw : dx > lw / 2 ? lw : 0;
+    set(target, true); row._off = target; row._open = !!target; openRow = target ? row : null; });
+  card.addEventListener('click', e => { if (row._open || row._sup) { e.stopImmediatePropagation(); e.preventDefault(); if (row._open) { set(0, true); row._off = 0; row._open = false; openRow = null; } } }, true);
+  return row;
+}
+document.addEventListener('touchstart', e => { if (openRow && !openRow.contains(e.target)) { const r = openRow; r.querySelector('.swc').style.transition = 'transform .2s ease'; swipeClose(r); } }, { passive: true });
+
+function noteSwipeActions(n) {
+  if (n.deleted) return { right: [
+    { icon: '♻️', label: 'Restaurar', color: '#16a34a', run: () => noteAction('restore', n) },
+    { icon: '❌', label: 'Borrar', color: '#dc2626', run: () => noteAction('purge', n) }] };
+  return {
+    left: [
+      { icon: n.fav ? '☆' : '⭐', label: n.fav ? 'Quitar' : 'Favorita', color: '#ca8a04', run: () => { n.fav = !n.fav; touchNote(n, false); renderAll(); if (n.id === curId) renderMeta(); toast(n.fav ? 'Agregada a favoritas' : 'Quitada de favoritas'); } },
+      { icon: '🎤', label: n.locked ? 'Quitar' : 'Discurso', color: '#d97706', run: () => { n.locked = !n.locked; touchNote(n, false); renderAll(); if (n.id === curId) applyLock(); toast(n.locked ? '🎤 Lista para discurso (bloqueada)' : 'Se quitó el modo discurso'); } }],
+    right: [
+      { icon: '📁', label: 'Mover', color: '#64748b', run: () => noteAction('move', n) },
+      { icon: '⧉', label: 'Duplicar', color: '#0ea5e9', run: () => noteAction('dup', n) },
+      { icon: '🗑', label: 'Borrar', color: '#ef4444', run: () => noteAction('del', n) }],
+    full: () => noteAction('del', n) };
+}
+function folderSwipeActions(f) { return { right: [
+  { icon: '✎', label: 'Renombrar', color: '#3b82f6', run: () => renameFolder(f) },
+  { icon: '＋', label: 'Subcarpeta', color: '#64748b', run: () => newFolder(f.id) },
+  { icon: '🗑', label: 'Borrar', color: '#ef4444', run: () => deleteFolder(f) }] }; }
+
+// Mantener presionado (o clic derecho) abre el menú completo
+function attachLongPress(el, fn) {
+  let t = null, sx = 0, sy = 0;
+  el.addEventListener('touchstart', e => { const p = e.touches[0]; sx = p.clientX; sy = p.clientY; clearTimeout(t); t = setTimeout(() => { t = null; if (navigator.vibrate) try { navigator.vibrate(12); } catch (x) {} fn(sx, sy); el.dataset.lp = '1'; setTimeout(() => delete el.dataset.lp, 500); }, 520); }, { passive: true });
+  el.addEventListener('touchmove', e => { const p = e.touches[0]; if (Math.abs(p.clientX - sx) > 8 || Math.abs(p.clientY - sy) > 8) clearTimeout(t); }, { passive: true });
+  el.addEventListener('touchend', () => clearTimeout(t));
+  el.addEventListener('contextmenu', e => { e.preventDefault(); fn(e.clientX, e.clientY); });
+  el.addEventListener('click', e => { if (el.dataset.lp) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
+function noteMenu(n, x, y) {
+  const items = n.deleted ? [['♻️ Restaurar', () => noteAction('restore', n)], ['❌ Borrar para siempre', () => noteAction('purge', n)]] : [
+    [n.fav ? '☆ Quitar de favoritas' : '⭐ Favorita', () => { n.fav = !n.fav; touchNote(n, false); renderAll(); }],
+    [n.locked ? '🔓 Quitar modo discurso' : '🎤 Modo discurso', () => { n.locked = !n.locked; touchNote(n, false); renderAll(); if (n.id === curId) applyLock(); }],
+    ['📁 Mover a carpeta…', () => noteAction('move', n)], ['⧉ Duplicar', () => noteAction('dup', n)],
+    ['📝 Exportar (.md)', () => noteAction('md', n)], '-', ['🗑 Mover a la papelera', () => noteAction('del', n)]];
+  showMenu(items, x, y);
+}
+
+// ---------- Pestaña Buscar: notas + Biblia ----------
+let bibleNorm = null, sqT = null;
+$('sq').addEventListener('input', () => { clearTimeout(sqT); sqT = setTimeout(renderSearch, 200); });
+function renderSearch() {
+  const q = $('sq').value.trim(), box = $('sRes');
+  if (!q) { box.innerHTML = '<div class="xhint">Escribe para buscar en tus notas y en la Biblia.<br>También puedes escribir una cita, por ejemplo <b>Juan 3:16</b>.</div>'; return; }
+  let h = ''; const r = refFromString(q);
+  if (r) h += `<div class="xsec">TEXTO BÍBLICO</div><div class="xverse"><b>${esc(refLabel(r))}</b><div>${versesHTML(r)}</div><div class="xbtns"><button class="btn" data-a="copy">Copiar</button><button class="btn p" data-a="chap">Ver capítulo</button></div></div>`;
+  const nq = norm(q), notes = liveNotes().filter(n => norm(n.title + ' ' + textOf(n.html)).includes(nq)).sort((a, b) => b.updated - a.updated).slice(0, 40);
+  h += `<div class="xsec">NOTAS (${notes.length})</div>` + (notes.length ? notes.map(n => { const t = textOf(n.html), i = norm(t).indexOf(nq);
+      return `<div class="n xn" data-id="${n.id}"><b>${esc(n.title || 'Sin título')}</b><p>${esc(i > 30 ? '…' + t.slice(i - 25, i + 110) : t.slice(0, 130)) || 'Sin contenido'}</p><i><span>${fmtDate(n.updated)}</span><span>${n.folder ? esc(folderPath(n.folder)) : ''}</span></i></div>`; }).join('') : '<div class="xhint">Ninguna nota tiene ese texto.</div>');
+  if (hasBible() && nq.length >= 3 && !r) {
+    if (!bibleNorm) { bibleNorm = []; B.forEach((b, bi) => b.c.forEach((c, ci) => c.forEach((v, vi) => { if (v) bibleNorm.push([bi, ci + 1, vi + 1, norm(v)]); }))); }
+    const hits = []; for (const e of bibleNorm) { if (e[3].includes(nq)) { hits.push(e); if (hits.length >= 30) break; } }
+    h += `<div class="xsec">EN LA BIBLIA${hits.length >= 30 ? ' (primeros 30)' : ` (${hits.length})`}</div>` + (hits.length ? hits.map(([bi, c, v]) =>
+      `<button class="xbib" data-b="${bi}" data-c="${c}" data-v="${v}"><b>${esc(B[bi].n)} ${c}:${v}</b> ${esc(B[bi].c[c - 1][v - 1]).slice(0, 160)}</button>`).join('') : '<div class="xhint">No aparece en la Biblia.</div>');
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('.xn').forEach(el => el.onclick = () => { openNote(el.dataset.id); if (isMobile()) goMobile('edit'); });
+  box.querySelectorAll('.xbib').forEach(el => el.onclick = () => openReader(+el.dataset.b, +el.dataset.c, [+el.dataset.v]));
+  const cp = box.querySelector('[data-a="copy"]'); if (cp) cp.onclick = () => { copyText(versesPlain(r)); toast('Texto copiado'); };
+  const ch = box.querySelector('[data-a="chap"]'); if (ch) ch.onclick = () => openReader(r.book, r.segs[0].c, r.segs[0].v);
+}
+
+// ---------- Pestaña Biblia ----------
+function renderBiblePane() {
+  if (!hasBible()) { $('pbText').innerHTML = '<div class="xhint">La Biblia se descarga al conectarte por primera vez.</div>'; return; }
+  const pos = SET.bpos || [42, 1]; let [bi, ch] = pos;
+  const draw = () => { SET.bpos = [bi, ch]; saveSettings();
+    $('pbBook').innerHTML = B.map((b, i) => `<option value="${i}" ${i === bi ? 'selected' : ''}>${esc(b.n)}</option>`).join('');
+    $('pbCh').innerHTML = B[bi].c.map((_, k) => `<option value="${k + 1}" ${k + 1 === ch ? 'selected' : ''}>${k + 1}</option>`).join('');
+    $('pbText').innerHTML = `<h3 class="pbh">${esc(B[bi].n)} ${ch}</h3>` + B[bi].c[ch - 1].map((t, k) => t ? `<p><sup>${k + 1}</sup>${esc(t)}</p>` : '').join('');
+    $('paneBiblia').querySelector('.xbody').scrollTop = 0; };
+  $('pbBook').onchange = e => { bi = +e.target.value; ch = 1; draw(); };
+  $('pbCh').onchange = e => { ch = +e.target.value; draw(); };
+  $('pbPrev').onclick = () => { if (ch > 1) ch--; else if (bi > 0) { bi--; ch = B[bi].c.length; } draw(); };
+  $('pbNext').onclick = () => { if (ch < B[bi].c.length) ch++; else if (bi < 65) { bi++; ch = 1; } draw(); };
+  draw();
+}
+
+// ---------- Pestaña Yo (ajustes) ----------
+function renderYo() {
+  const u = (AUTH && AUTH.user) || {}, admin = !!u.is_admin;
+  const row = (c, i, t, v, a) => `<button class="gr" data-a="${a}"><span class="gi" style="background:${c}">${i}</span><span class="gt">${t}</span><span class="gv">${v}</span></button>`;
+  $('yoBody').innerHTML = `
+    <div class="me"><span class="av">${esc((u.name || u.username || '?').trim()[0] || '?').toUpperCase()}</span><div><b>${esc(u.name || u.username || '')}</b><small>${esc($('stLeft').textContent)}</small></div></div>
+    <div class="xsec">APARIENCIA</div><div class="grp">${row('#334155', '◐', 'Tema', SET.dark ? 'Oscuro' : 'Claro', 'theme')}${row('#334155', 'Aa', 'Tamaño de letra', `<span class="zb" data-z="-1">A−</span> ${Math.round((SET.zoom || 1) * 100)}% <span class="zb" data-z="1">A+</span>`, 'none')}</div>
+    <div class="xsec">MIS NOTAS</div><div class="grp">${row('#0ea5e9', '💾', 'Respaldo, exportar e importar', '›', 'backup')}${row('#64748b', '🔄', 'Sincronizar ahora', '›', 'sync')}</div>
+    ${admin ? `<div class="xsec">ADMINISTRACIÓN</div><div class="grp">${row('#8b5cf6', '👥', 'Usuarios', '›', 'users')}${row('#3b82f6', '⬆︎', 'Actualizaciones', APP_V + ' ›', 'updates')}</div>` : ''}
+    <div class="xsec">CUENTA</div><div class="grp">${row('#475569', '🔑', 'Cambiar contraseña', '›', 'pass')}${row('#ef4444', '⎋', 'Cerrar sesión', '', 'logout')}</div>
+    <button class="credit" data-a="credits">JW Notas ${esc(APP_V)} · Diseñado con <span style="color:#e0245e">♥</span> por AXTI Sistemas</button>`;
+  $('yoBody').querySelectorAll('[data-a]').forEach(b => b.onclick = e => {
+    const z = e.target.closest('.zb'); if (z) { zoomBy(+z.dataset.z * 0.1); renderYo(); return; }
+    const a = b.dataset.a;
+    if (a === 'theme') { SET.dark = !SET.dark; applySettings(); saveSettings(); renderYo(); }
+    if (a === 'backup') $('btnBackup').click();
+    if (a === 'sync') { sync(); toast('Sincronizando…'); setTimeout(renderYo, 1500); }
+    if (a === 'users') adminPanel(); if (a === 'updates') updatesPanel(); if (a === 'pass') changePassword(); if (a === 'logout') logout(); if (a === 'credits') showCredits();
+  });
+}
+
+// ---------- Barra de formato sobre el teclado (celular) ----------
+const mfmt = $('mfmt'); let mfmtT = null;
+function placeMfmt() { const vv = window.visualViewport; const off = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0; mfmt.style.bottom = off + 'px'; }
+function showMfmt() { if (!isMobile() || ed.contentEditable !== 'true') return; clearTimeout(mfmtT); placeMfmt(); mfmt.classList.add('show'); document.body.classList.add('kb'); }
+function hideMfmt() { mfmt.classList.remove('show'); document.body.classList.remove('kb'); }
+ed.addEventListener('focus', showMfmt); ed.addEventListener('blur', () => { mfmtT = setTimeout(hideMfmt, 250); });
+if (window.visualViewport) { visualViewport.addEventListener('resize', () => mfmt.classList.contains('show') && placeMfmt()); visualViewport.addEventListener('scroll', () => mfmt.classList.contains('show') && placeMfmt()); }
+mfmt.addEventListener('pointerdown', e => e.preventDefault());
+mfmt.addEventListener('mousedown', e => e.preventDefault());
+mfmt.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; clearTimeout(mfmtT); const m = b.dataset.m, r = b.getBoundingClientRect();
+  if (m === 'aa') { showMenu([['Texto normal', () => exec('formatBlock', '<p>')], ['Título 1', () => exec('formatBlock', '<h1>')], ['Título 2', () => exec('formatBlock', '<h2>')], ['Título 3', () => exec('formatBlock', '<h3>')],
+      ['❝ Cita', () => exec('formatBlock', '<blockquote>')], '-', ['Tachado', () => exec('strikeThrough')], ['Incisos a, b, c', () => { $('olType').value = 'lower-alpha'; $('olType').onchange({ target: $('olType') }); }],
+      ['Incisos i, ii, iii', () => { $('olType').value = 'lower-roman'; $('olType').onchange({ target: $('olType') }); }], ['⇥ Sangría (sub-inciso)', () => exec('indent')], ['⇤ Quitar sangría', () => exec('outdent')], '-', ['⌫ Quitar formato', () => exec('removeFormat')]], r.left, r.top - 330); return; }
+  if (m === 'hl') { $('btnHl').click(); const mr = menu.getBoundingClientRect(); menu.style.top = Math.max(8, r.top - mr.height - 8) + 'px'; menu.style.left = Math.max(8, Math.min(r.left - 40, innerWidth - mr.width - 8)) + 'px'; return; }
+  if (m === 'check') { $('btnCheck').click(); return; } if (m === 'tag') { $('btnTag').click(); return; } if (m === 'verse') { $('btnInsertVerse').click(); return; }
+  if (m === 'insertUnorderedList' || m === 'insertOrderedList') { document.querySelector(`.bar [data-cmd="${m}"]`).click(); return; }
+  exec(m);
+});
 
 /* =====================================================================
    ARRANQUE
@@ -1174,6 +1373,8 @@ $('btnNewFolder').onclick = () => newFolder(null);
   // iPad / app instalada: dejar espacio arriba para el reloj y los botones de ventana de iPadOS
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
   document.body.classList.toggle('pwa', standalone); document.body.classList.toggle('ipad', DEVICE === 'iPad');
+  document.body.classList.toggle('touch', DEVICE === 'iPad' || matchMedia('(pointer: coarse)').matches);
+  markTab('notas'); renderAll();
     if (isMobile()) goMobile('list');
   if (!AUTH || !AUTH.token) { showLogin(); if (AUTH && AUTH.user) $('lUser').value = AUTH.user.username; AUTH = null; return; }
   renderUser(); updateSyncLabel();

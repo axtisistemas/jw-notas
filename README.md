@@ -8,8 +8,13 @@ Se instala en cualquier hosting con **PHP y MySQL/MariaDB** (cPanel, Plesk, Hest
 
 ## Funciones
 
+**En celular y iPad**
+- Barra de pestañas: **Notas, Carpetas, Buscar, Biblia y Yo** (en iPad, flotante arriba).
+- **Deslizar** una nota para moverla, duplicarla, borrarla, marcarla como favorita o prepararla para discurso; deslizar una carpeta para renombrarla, crear subcarpeta o borrarla. Mantener presionado abre el menú completo.
+- Barra de formato encima del teclado.
+
 **Notas**
-- Carpetas y subcarpetas, favoritas, recientes, papelera y buscador en todas las notas.
+- Carpetas y subcarpetas, favoritas, recientes, papelera y buscador en tus notas y en la Biblia.
 - Formato: títulos, negrita, cursiva, subrayado, tachado, listas con viñetas, incisos (1, a, A, i, I) con sub-incisos, pendientes con casilla y bloques de cita.
 - Resaltado en 6 colores (estilo JW Library) que se adaptan al modo oscuro.
 - Globito al seleccionar texto: colores, negrita, cursiva, subrayado, copiar y cortar.

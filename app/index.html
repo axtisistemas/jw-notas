@@ -9,10 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="JW Notas">
-<link rel="manifest" href="manifest.webmanifest?v=1.4.1">
+<link rel="manifest" href="manifest.webmanifest?v=1.5.0">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=1.4.1">
+<link rel="stylesheet" href="app.css?v=1.5.0">
 </head>
 <body class="mv-list">
 
@@ -35,14 +35,18 @@
       <button id="btnTheme" title="Modo claro / oscuro">◐</button>
       <button id="mCloseSide" class="mOnly" title="Cerrar">✕</button>
     </div>
+    <h2 class="mBlock sideh">Carpetas</h2>
     <div class="search">🔍<input id="q" placeholder="Buscar en todas las notas…" autocomplete="off" type="search"></div>
     <div class="f" data-view="all"><span class="tw">≡</span><span class="nm">Todas las notas</span><small id="cAll"></small></div>
     <div class="sec">CARPETAS <button id="btnNewFolder" title="Nueva carpeta">＋</button></div>
     <div class="tree" id="tree"></div>
-    <div class="sec">ACCESOS</div>
+    <div class="sec mBlock" id="tagChipsSec">ETIQUETAS</div>
+    <div class="tagchips mBlock" id="tagChips"></div>
+    <div class="sec" id="accSec">ACCESOS</div>
     <div class="f" data-view="fav"><span class="tw">⭐</span><span class="nm">Favoritas</span><small id="cFav"></small></div>
     <div class="f" data-view="recent"><span class="tw">🕘</span><span class="nm">Recientes</span></div>
     <div class="f tagrow" id="tagRow" style="display:none" title="Ver tus etiquetas"><span class="tw tagic">#</span><span class="nm" id="tagRowName">Etiquetas</span><small id="cTags"></small><span class="chev">›</span></div>
+    <div class="sec mBlock">OTROS</div>
     <div class="f" data-view="trash"><span class="tw">🗑</span><span class="nm">Papelera</span><small id="cTrash"></small></div>
     <button class="newbtn" id="btnNew">＋ Nueva nota</button>
     <div class="foot">
@@ -57,6 +61,7 @@
   <section class="list">
     <div class="lh"><button class="bt mOnly" id="mMenu" title="Carpetas">☰</button><h3 id="lTitle">Notas</h3><button class="bt mOnly" id="mNew" title="Nueva nota">＋</button></div>
     <p class="c" id="lCount"></p>
+    <div class="lchips mBlock" id="lChips"></div>
     <div class="notes" id="notes"></div>
   </section>
 
@@ -92,7 +97,7 @@
       <button class="bt" id="btnLock" title="Modo discurso (bloquea la nota)">🔓</button>
       <button class="bt" id="zOut" title="Letra más chica">A−</button>
       <button class="bt" id="zIn" title="Letra más grande">A+</button>
-      <button class="bt dOnly" id="btnFocus" title="Modo enfoque">⛶</button>
+      <button class="bt dOnly" id="btnFocus" title="Mostrar u ocultar las columnas">◧</button>
       <button class="bt" id="btnMore" title="Más opciones">⋯</button>
     </div>
     <div class="scroll" id="scroll">
@@ -108,6 +113,45 @@
     </div>
     <div class="status"><span id="stLeft">—</span><span id="stRight"></span></div>
   </main>
+</div>
+
+<!-- Pantallas de las pestañas: Buscar, Biblia, Yo -->
+<section class="xpane" id="paneBuscar">
+  <div class="xh"><h2>Buscar</h2></div>
+  <div class="search xs">🔍<input id="sq" placeholder="Notas, etiquetas o texto bíblico…" autocomplete="off" type="search" autocapitalize="none"></div>
+  <div class="xbody" id="sRes"></div>
+</section>
+<section class="xpane" id="paneBiblia">
+  <div class="xh"><h2>Biblia</h2></div>
+  <div class="xbody">
+    <div class="bsel"><select id="pbBook"></select><select id="pbCh"></select><button class="btn" id="pbPrev">‹</button><button class="btn" id="pbNext">›</button></div>
+    <div class="reader" id="pbText"></div>
+  </div>
+</section>
+<section class="xpane" id="paneYo">
+  <div class="xh"><h2>Yo</h2></div>
+  <div class="xbody" id="yoBody"></div>
+</section>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab" data-tab="notas"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg><span>Notas</span></button>
+  <button class="tab" data-tab="carpetas"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3z"/></svg><span>Carpetas</span></button>
+  <button class="tab" data-tab="buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Buscar</span></button>
+  <button class="tab" data-tab="biblia"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 21V5M12 7v6M9 10h6"/></svg><span>Biblia</span></button>
+  <button class="tab" data-tab="yo"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>Yo</span></button>
+</nav>
+<button class="fab" id="fab" title="Nueva nota">＋</button>
+<div class="mfmt" id="mfmt">
+  <button data-m="aa" title="Más formato">Aa</button>
+  <button data-m="bold"><b>B</b></button>
+  <button data-m="italic"><i>I</i></button>
+  <button data-m="underline"><u>U</u></button>
+  <button data-m="hl" title="Resaltar"><span class="mdot"></span></button>
+  <button data-m="insertUnorderedList">•≡</button>
+  <button data-m="insertOrderedList">1.≡</button>
+  <button data-m="check">☑</button>
+  <button data-m="tag" class="mtag">#</button>
+  <button data-m="verse">📖</button>
 </div>
 
 <!-- Ventanita de versículos -->
@@ -131,6 +175,6 @@
   <input class="inp tf-q" id="tagFlyQ" placeholder="Buscar etiqueta…" autocomplete="off" autocapitalize="none">
   <div class="tf-list" id="tagFlyList"></div>
 </div>
-<script src="app.js?v=1.4.1"></script>
+<script src="app.js?v=1.5.0"></script>
 </body>
 </html>

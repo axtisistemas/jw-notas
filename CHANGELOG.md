@@ -2,6 +2,17 @@
 
 Las versiones más nuevas van arriba. La app muestra al administrador las notas de cada versión nueva antes de instalarla.
 
+## [1.5.0] - 2026-12-20
+- 📱 **Celular con barra de pestañas:** Notas, Carpetas, Buscar, Biblia y Yo. Botón ＋ flotante para crear notas.
+- 👆 **Deslizar:** en las notas, a la izquierda *Mover, Duplicar, Borrar* (deslizar hasta el borde borra, con opción de deshacer) y a la derecha *Favorita, Modo discurso*. En las carpetas: *Renombrar, Subcarpeta, Borrar*.
+- Mantener presionada una nota (o clic derecho en computadora) abre su menú completo.
+- 🔍 **Buscar** en tus notas y en el texto de la Biblia; si escribes una cita, muestra el versículo.
+- 📖 **Biblia** como pestaña (recuerda dónde te quedaste).
+- 👤 **Yo:** tema, tamaño de letra, respaldo, sincronizar, usuarios, actualizaciones, contraseña y cerrar sesión, en un solo lugar.
+- ⌨️ En el celular, la barra de formato aparece encima del teclado; lo menos usado está en **Aa**.
+- Notas agrupadas por fecha (Hoy, Ayer, Esta semana…) y filtros rápidos arriba de la lista.
+- 📲 **iPad:** pestañas flotantes arriba, renglones más grandes y gestos de deslizar. *Notas* da más espacio a la lista y la nota; *Carpetas* muestra las tres columnas; *Buscar*, *Biblia* y *Yo* se abren a la izquierda sin cerrar la nota.
+
 ## [1.4.1] - 2026-12-19
 - 📱 iPad: se quitó el espacio de más arriba; solo se agrega margen cuando iOS no reserva la zona del reloj.
 
